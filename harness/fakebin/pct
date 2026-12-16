@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Mock für den Bookworm-Harness. Simuliert nur die Aufrufe des Installers.
+set -u
+STATE="${HARNESS_STATE:?HARNESS_STATE fehlt}"
+cmd="${1:-}"
+shift || true
+vmid="${1:-}"
+[[ $# -gt 0 ]] && shift
+
+log() { printf '%s\n' "$*" >> "$STATE/pct.log"; }
+
+case "$cmd" in
+  status)
+    if [[ -f "$STATE/ct-$vmid" ]]; then
+      echo "status: running"
+      exit 0
+    fi
+    echo "status: stopped" >&2
+    exit 1
+    ;;
+  create)
+    log "create $vmid $*"
+    printf '%s\n' "$*" > "$STATE/pct-create.args"
+    touch "$STATE/ct-$vmid"
+    : > "$STATE/ct-$vmid.conf"
+    # hostname aus den Argumenten
+    prev=""
+    for a in "$@"; do
+      [[ "$prev" == "--hostname" ]] && echo "hostname: $a" >> "$STATE/ct-$vmid.conf"
+      [[ "$prev" == "--features" ]] && echo "features: $a" >> "$STATE/ct-$vmid.conf"
+      prev="$a"
+    done
+    exit 0
+    ;;
+  config)
+    [[ -f "$STATE/ct-$vmid" ]] || exit 1
+    cat "$STATE/ct-$vmid.conf" 2>/dev/null || true
+    ;;
+  set)
+    log "set $vmid $*"
+    if [[ "$*" == *"-mp0"* ]]; then
+      val=""
+      prev=""
+      for a in "$@"; do
+        [[ "$prev" == "-mp0" ]] && val="$a"
+        prev="$a"
+      done
+      echo "mp0: ${val}" >> "$STATE/ct-$vmid.conf"
+    fi
+    ;;
+  exec)
+    [[ "${1:-}" == "--" ]] && shift
+    log "exec $vmid :: $*"
+    case "$*" in
+      *"ip -4 -o addr"*)      echo "2: eth0    inet 10.0.0.50/24 brd 10.0.0.255 scope global eth0" ;;
+      *"systemctl is-active"*) exit 0 ;;
+      *"docker inspect"*)     printf '/bookworm=true\n/bookworm-files=true\n' ;;
+      *"sed -n"*".env"*)
+        for a in "$@"; do
+          if [[ "$a" == s/\^*=//p ]]; then
+            key="${a#s/^}"; key="${key%=//p}"
+            grep -m1 "^${key}=" "$STATE/env" 2>/dev/null | cut -d= -f2-
+          fi
+        done
+        ;;
+      *"test -d /mnt/audiobooks"*) exit 0 ;;
+      *"docker ps"*)          printf 'bookworm running\nbookworm-files running\n' ;;
+      *"docker compose"*)     exit 0 ;;
+      *"bash /tmp/bookworm-provision.sh"*) exit 0 ;;
+      *)                      exit 0 ;;
+    esac
+    ;;
+  push)
+    log "push $vmid $*"
+    ;;
+  start|stop)
+    log "$cmd $vmid"
+    ;;
+  destroy)
+    log "destroy $vmid"
+    rm -f "$STATE/ct-$vmid" "$STATE/ct-$vmid.conf"
+    ;;
+  list)
+    echo "VMID       Status     Lock         Name"
+    for f in "$STATE"/ct-*; do
+      [[ -e "$f" ]] || continue
+      [[ "$f" == *.conf ]] && continue
+      id="${f##*ct-}"
+      host=$(awk -F': ' '/^hostname/{print $2}' "$STATE/ct-$id.conf" 2>/dev/null || echo bookworm)
+      echo "$id        running                 $host"
+    done
+    ;;
+  *)
+    echo "pct-mock: unbekannt: $cmd $*" >&2
+    exit 90
+    ;;
+esac

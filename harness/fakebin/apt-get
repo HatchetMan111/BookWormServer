@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -u
+STATE="${HARNESS_STATE:?}"
+printf 'apt-get %s\n' "$*" >> "$STATE/apt.log"
+exit 0

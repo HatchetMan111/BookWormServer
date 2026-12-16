@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -u
+STATE="${HARNESS_STATE:?}"
+printf 'curl %s\n' "$*" >> "$STATE/curl.log"
+exit 0

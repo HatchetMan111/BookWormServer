@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -u
+STATE="${HARNESS_STATE:?}"
+printf '%s\n' "$*" >> "$STATE/docker.log"
+case "${1:-}" in
+  --version) echo "Docker version 99.0.0-mock, build mock" ;;
+  info) exit 0 ;;
+  compose)
+    case "${2:-}" in
+      version) exit 0 ;;
+      *) exit 0 ;;
+    esac ;;
+  inspect) printf '/bookworm=true\n/bookworm-files=true\n' ;;
+  ps) echo "bookworm running"; echo "bookworm-files running" ;;
+  *) exit 0 ;;
+esac

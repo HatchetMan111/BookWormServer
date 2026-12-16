@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -u
+STATE="${HARNESS_STATE:?}"
+printf 'systemctl %s\n' "$*" >> "$STATE/systemctl.log"
+exit 0

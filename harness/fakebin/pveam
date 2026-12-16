@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -u
+case "${1:-}" in
+  available) echo "system          debian-12-standard_12.12-1_amd64.tar.zst" ;;
+  list) echo "local:vztmpl/debian-12-standard_12.12-1_amd64.tar.zst  123.45MB" ;;
+  *) exit 0 ;;
+esac

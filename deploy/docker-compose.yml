@@ -1,0 +1,46 @@
+# =============================================================================
+#  BookWormServer – Docker-Stack im LXC
+#  bookworm-arr : Audible-Bibliothek holen + nach M4B/MP3 befreien  (:8484)
+#  dufs         : Dateibrowser für die fertigen Hörbücher          (:8081)
+#
+#  Die Werte kommen aus /opt/bookworm/.env (schreibt der Installer).
+#  Manuell: .env.example -> .env kopieren, Werte setzen, `docker compose up -d`.
+# =============================================================================
+
+services:
+  bookworm:
+    image: "ghcr.io/mottipython/bookworm-arr:${BOOKWORM_TAG:-latest}"
+    container_name: bookworm
+    environment:
+      PUID: "${PUID:-1000}"
+      PGID: "${PGID:-1000}"
+      TZ: "${TZ:-Europe/Berlin}"
+    volumes:
+      - ./bookworm/config:/config
+      # .aax/.aaxc-Zwischendownloads liegen auf demselben großen Datenträger
+      - "${DOWNLOAD_DIR:-/opt/bookworm/bookworm/audiobooks/.bookworm-downloads}:/downloads"
+      # fertige M4B/MP3 – diesen Ordner bekommt auch Audiobookshelf
+      - "${MEDIA_DIR:-/opt/bookworm/bookworm/audiobooks}:/audiobooks"
+    ports:
+      - "${BOOKWORM_PORT:-8484}:8484"
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+  files:
+    image: "sigoden/dufs:${DUFS_TAG:-latest}"
+    container_name: bookworm-files
+    # :ro = nur lesen/herunterladen; gelöscht wird über Bookworm/Dateisystem
+    command:
+      - /data
+      - -a
+      - "${FILES_USER:-admin}:${FILES_PASS:?FILES_PASS fehlt – .env prüfen}@/:ro"
+      - --hidden
+      - .bookworm-downloads
+    volumes:
+      - "${MEDIA_DIR:-/opt/bookworm/bookworm/audiobooks}:/data:ro"
+    ports:
+      - "${FILES_PORT:-8081}:5000"
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
