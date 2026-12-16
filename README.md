@@ -194,7 +194,7 @@ und WebDAV – genau das, was zum Herunterladen der Bücher nötig ist.
 ## Tests
 
 ```bash
-harness/run.sh     # 73 Checks, kein Proxmox/Docker nötig
+harness/run.sh     # 79 Checks, kein Proxmox/Docker nötig
 shellcheck -S warning install/bookworm.sh
 ```
 

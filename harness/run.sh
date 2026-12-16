@@ -85,7 +85,7 @@ seed_ct() { # <id> <hostname>
 }
 
 run_installer() {
-  OUT=$(env HARNESS_STATE="$STATE" BOOKWORM_TEST=1 bash "$INSTALLER" "$@" 2>&1)
+  OUT=$(env HARNESS_STATE="$STATE" BOOKWORM_TEST=1 LXC_DIR="$STATE/lxc" bash "$INSTALLER" "$@" 2>&1)
   RC=$?
   printf '%s' "$OUT" > "$WORK/last.out"
 }
@@ -99,9 +99,30 @@ case_static() {
   assert_contains "$s" "cleanup_orphan_ct_dir" "Orphan-Cleanup vorhanden"
 }
 
+case_orphan_cleanup() {
+  reset_state
+  seed_env
+  mkdir -p "$STATE/lxc/211/rootfs" "$STATE/lxc/211/passthrough"
+  : > "$STATE/lxc/211/rules.seccomp"
+  run_installer --non-interactive --id 211 --disk 4 --files-password Testpass123
+  assert_eq "$RC" 0 "bekannte pct-destroy-Reste werden geräumt"
+  assert_contains "$OUT" "verwaiste LXC-Reste" "Cleanup wird gemeldet"
+  assert_no_file "$STATE/lxc/211" "Orphan-Verzeichnis entfernt"
+}
+
+case_orphan_refuse() {
+  reset_state
+  mkdir -p "$STATE/lxc/212"
+  echo "wichtige-daten" > "$STATE/lxc/212/datei.txt"
+  run_installer --non-interactive --id 212 --disk 4 --files-password Testpass123
+  [[ "$RC" -ne 0 ]] && ok "fremde Dateien im Orphan-Verzeichnis → Abbruch" || bad "fremde Dateien ignoriert"
+  assert_contains "$OUT" "manuell prüfen" "klare Orphan-Fehlermeldung"
+  assert_file "$STATE/lxc/212/datei.txt" "fremde Datei bleibt erhalten"
+}
+
 case_oneliner_options() {
   reset_state
-  OUT=$(env HARNESS_STATE="$STATE" BOOKWORM_TEST=1 \
+  OUT=$(env HARNESS_STATE="$STATE" BOOKWORM_TEST=1 LXC_DIR="$STATE/lxc" \
     bash -c "$(cat "$INSTALLER")" --non-interactive --id 211 \
     --media-path "$WORK/me,dia" --files-password Testpass123 2>&1)
   RC=$?
@@ -300,7 +321,7 @@ if [[ ! -s "$INNER" ]]; then
   exit 1
 fi
 
-for c in static help oneliner_options fresh_install inner_script inner_media_mount validation_ports \
+for c in static help orphan_cleanup orphan_refuse oneliner_options fresh_install inner_script inner_media_mount validation_ports \
          validation_media validation_password status uninstall update \
          occupied_update force_foreign; do
   case_$c

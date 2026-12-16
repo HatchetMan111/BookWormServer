@@ -48,6 +48,7 @@ BOOKWORM_TAG="latest"
 DUFS_TAG="latest"
 
 CT_ID="${CTID:-}"
+LXC_DIR="${LXC_DIR:-/var/lib/lxc}"   # nur für den Mock-Harness überschrieben
 CT_HOSTNAME="${APP_SLUG}"
 CT_CORES="${CPU:-2}"
 CT_MEMORY="${RAM:-2048}"          # MB – Rust-Server + ffmpeg-Remux
@@ -420,18 +421,28 @@ prepare_local_media() {
 
 # ── Container anlegen ───────────────────────────────────────────────────────
 cleanup_orphan_ct_dir() {
-  local dir="/var/lib/lxc/${CT_ID}"
+  local dir="${LXC_DIR}/${CT_ID}"
   [[ -d "$dir" ]] || return 0
   [[ -f "/etc/pve/lxc/${CT_ID}.conf" ]] && return 0
   ct_is_occupied "$CT_ID" && return 0
 
-  # Nur leere Verzeichnisse (z. B. Rest eines abgebrochenen pct create) räumen.
-  if [[ -z "$(find "$dir" -mindepth 1 ! -type d -print -quit 2>/dev/null)" ]]; then
-    warn "Entferne verwaistes LXC-Verzeichnis ${dir} (kein CT konfiguriert)"
-    rm -rf "$dir"
-  else
-    die "Verwaistes ${dir} mit Dateien gefunden – bitte manuell prüfen und entfernen."
-  fi
+  # pct destroy lässt manchmal rules.seccomp + leere rootfs/passthrough-Ordner
+  # stehen. Nur diese bekannten Reste räumen; alles andere ist Handarbeit.
+  local leftover nested
+  leftover=$(find "$dir" -mindepth 1 ! -type d ! -name rules.seccomp -print -quit 2>/dev/null || true)
+  [[ -z "$leftover" ]] \
+    || die "Verwaistes ${dir} mit Dateien gefunden (${leftover}) – bitte manuell prüfen und entfernen."
+
+  leftover=$(find "$dir" -mindepth 1 -type d ! -name rootfs ! -name passthrough -print -quit 2>/dev/null || true)
+  [[ -z "$leftover" ]] \
+    || die "Verwaistes ${dir} mit unbekanntem Ordner gefunden (${leftover}) – bitte manuell prüfen."
+
+  nested=$(find "$dir/rootfs" "$dir/passthrough" -mindepth 1 -print -quit 2>/dev/null || true)
+  [[ -z "$nested" ]] \
+    || die "Verwaistes ${dir} enthält noch Daten (${nested}) – bitte manuell prüfen."
+
+  warn "Entferne verwaiste LXC-Reste ${dir} (kein CT konfiguriert)"
+  rm -rf "$dir"
 }
 
 create_container() {
