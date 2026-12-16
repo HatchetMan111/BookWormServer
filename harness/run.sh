@@ -151,6 +151,7 @@ case_fresh_install() {
   assert_contains "$OUT" "http://10.0.0.50:8484" "Summary: Bookworm-URL"
   assert_contains "$OUT" "http://10.0.0.50:8081" "Summary: Dateibrowser-URL"
   assert_contains "$OUT" "admin / Testpass123" "Summary: Dateibrowser-Login"
+  assert_contains "$OUT" 'BookWormServer/main/install/bookworm.sh)" --update' "Summary: Update-One-Liner"
 
   local c
   c=$(cat "$STATE/pct-create.args" 2>/dev/null || true)

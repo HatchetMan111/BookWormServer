@@ -846,8 +846,8 @@ summary() {
   printf '   3. Fehlerseite ist normal: komplette Adresse kopieren, zurück einfügen.\n'
   printf '   4. Shelf → „Bust '\''em all out!“\n'
   printf '\n'
-  printf '  Update   : bash %s --update\n' "$0"
-  printf '  Status   : bash %s --status\n' "$0"
+  printf '  Update   : %s --update\n' "$ONE_LINER"
+  printf '  Status   : %s --status\n' "$ONE_LINER"
   printf '  Konsole  : pct enter %s\n' "$CT_ID"
 }
 
